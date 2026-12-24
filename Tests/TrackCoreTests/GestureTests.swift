@@ -35,18 +35,44 @@ final class GestureTests: XCTestCase {
         XCTAssertEqual(e.process([], time: 0.25), [])
     }
 
-    func testRightEdgeSlideAndBottomTaps() {
+    func testRightEdgeSlideAfterRest() {
         let e = GestureEngine()
         e.sensitivity = 0  // gain 0.5
         _ = e.process([Touch(id: 1, x: 0.95, y: 0.3)], time: 0)
-        XCTAssertEqual(e.process([Touch(id: 1, x: 0.95, y: 0.31)], time: 0.01), [], "below threshold")
-        let ev = e.process([Touch(id: 1, x: 0.95, y: 0.5)], time: 0.02)
+        XCTAssertEqual(e.process([Touch(id: 1, x: 0.95, y: 0.3)], time: 0.15), [], "rested: armed")
+        XCTAssertEqual(e.process([Touch(id: 1, x: 0.95, y: 0.31)], time: 0.16), [], "below threshold")
+        let ev = e.process([Touch(id: 1, x: 0.95, y: 0.5)], time: 0.17)
         guard case .slide(.right, let d)? = ev.first else { return XCTFail("\(ev)") }
         XCTAssertEqual(d, 0.095, accuracy: 1e-9)
         XCTAssertEqual(e.process([], time: 0.5), [.slideEnded(.right)])
+    }
 
-        XCTAssertEqual(tap(e, x: 0.2, y: 0.05, at: 1), [.mediaTap(.previous)])
-        XCTAssertEqual(tap(e, x: 0.5, y: 0.05, at: 2), [.mediaTap(.playPause)])
-        XCTAssertEqual(tap(e, x: 0.8, y: 0.05, at: 3), [.mediaTap(.next)])
+    func testPointerMoveFromEdgeDoesNotSlide() {
+        let e = GestureEngine()
+        _ = e.process([Touch(id: 1, x: 0.5, y: 0.95)], time: 0)
+        XCTAssertEqual(e.process([Touch(id: 1, x: 0.52, y: 0.95)], time: 0.03), [], "moved before resting")
+        XCTAssertEqual(e.process([Touch(id: 1, x: 0.7, y: 0.95)], time: 0.2), [])
+        XCTAssertEqual(e.process([], time: 0.3), [])
+    }
+
+    func testSlideEndsWhenLeavingEdge() {
+        let e = GestureEngine()
+        _ = e.process([Touch(id: 1, x: 0.95, y: 0.3)], time: 0)
+        _ = e.process([Touch(id: 1, x: 0.95, y: 0.3)], time: 0.15)
+        XCTAssertEqual(e.process([Touch(id: 1, x: 0.95, y: 0.4)], time: 0.2).count, 1)
+        XCTAssertEqual(e.process([Touch(id: 1, x: 0.6, y: 0.5)], time: 0.25), [.slideEnded(.right)])
+        XCTAssertEqual(e.process([Touch(id: 1, x: 0.6, y: 0.7)], time: 0.3), [], "no slide after leaving")
+        XCTAssertEqual(e.process([], time: 0.4), [])
+    }
+
+    func testBottomEdgeNeedsDoubleTap() {
+        let e = GestureEngine()
+        XCTAssertEqual(tap(e, x: 0.5, y: 0.05, at: 0), [], "single tap or click does nothing")
+        XCTAssertEqual(tap(e, x: 0.5, y: 0.05, at: 0.2), [.mediaTap(.playPause)])
+        XCTAssertEqual(tap(e, x: 0.2, y: 0.05, at: 1), [])
+        XCTAssertEqual(tap(e, x: 0.8, y: 0.05, at: 1.2), [], "different third does not pair")
+        XCTAssertEqual(tap(e, x: 0.8, y: 0.05, at: 1.4), [.mediaTap(.next)])
+        XCTAssertEqual(tap(e, x: 0.2, y: 0.05, at: 2), [])
+        XCTAssertEqual(tap(e, x: 0.2, y: 0.05, at: 2.2), [.mediaTap(.previous)])
     }
 }
