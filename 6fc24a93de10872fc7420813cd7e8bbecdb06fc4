@@ -1,0 +1,1 @@
+.DS_Store is in .gitignore because macOS Finder creates it in every folder to remember view settings (icon positions, sort order). It is not part of the app; tracking it caused merge conflicts on pull, a constant 'modified' change, and could leak local file/folder names.
