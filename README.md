@@ -7,7 +7,7 @@ It reads raw touches through Apple's **private** `MultitouchSupport.framework` (
 ## Features
 
 - **Corner double-tap.** Each of the 4 corners runs an action: nothing, mute sound, mute microphone, play/pause, next track, Mission Control, show desktop, Spotlight, screenshot, lock screen, sleep display, **run a Shortcut**, or **run an AppleScript**.
-- **Edge sliders.** Slide along the right edge to change volume and along the top edge to change built-in display brightness. Tap the bottom edge for previous, play/pause or next (left, middle and right thirds). A small HUD appears while you slide, with haptic ticks (16 steps).
+- **Edge sliders.** Rest a finger on the right edge for a moment, then slide to change volume; do the same on the top edge for built-in display brightness. A normal pointer move that starts at an edge doesn't count, and leaving the edge ends the slide. Double-tap the bottom edge for previous, play/pause or next (left, middle and right thirds). A small HUD appears while you slide, with haptic ticks (16 steps).
 - **Per-app corner profiles.** Give the frontmost app its own corner actions. Apps without a profile use the "All apps" set.
 - **Live trackpad visualizer** in settings. It shows the zones at the current edge width and your fingers in real time.
 - Liquid Glass settings popover (macOS 26+, frosted material on older systems) with a master switch, a 2×2 corner picker, sensitivity, edge width (default 12%), haptics strength (off/light/medium/strong), show in Dock and launch at login (`SMAppService`). Settings persist in `UserDefaults`.
@@ -47,7 +47,7 @@ The app isn't sandboxed: private frameworks and posting events aren't allowed in
 ## Known limits
 
 - Brightness works on the built-in display only. External monitors would need DDC.
-- A tap or physical click in a zone still reaches macOS as a normal click. Bottom-edge media taps are single taps, so a click near the bottom edge also triggers them. Turn off edge sliders if that gets in the way.
+- A tap or physical click in a zone still reaches macOS as a normal click. Tap actions need a double tap, so single clicks are safe, but a fast double-click in a corner or on the bottom edge still triggers them.
 - Tested on a VM without a trackpad: UI, settings and launch at login were verified. Touch handling is covered by unit tests only.
 
 ## Contributing

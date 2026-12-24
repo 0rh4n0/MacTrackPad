@@ -48,13 +48,19 @@ public final class GestureEngine {
     public var maxTapDuration = 0.25
     public var maxTapTravel = 0.03
     public var slideThreshold = 0.02
+    /// A finger must rest this long within `restTravel` before an edge slide can start,
+    /// so ordinary pointer moves that begin at an edge never change volume or brightness.
+    public var armDelay = 0.12
+    public var restTravel = 0.01
 
     private struct Track {
-        var id: Int, zone: Zone, start: Touch, last: Touch, startTime: Double, sliding = false
+        var id: Int, zone: Zone, start: Touch, last: Touch, startTime: Double
+        var armed = false, sliding = false, ignored = false
     }
+    private enum TapTarget: Equatable { case corner(Corner), media(MediaTap) }
     private var track: Track?
     private var cancelled = false
-    private var lastCornerTap: (corner: Corner, time: Double)?
+    private var lastTap: (target: TapTarget, time: Double)?
 
     public init() {}
 
@@ -74,9 +80,19 @@ public final class GestureEngine {
             return []
         }
         defer { t.last = touch; track = t }
-        guard case .edge(let edge) = t.zone, edge == .right || edge == .top else { return [] }
+        guard case .edge(let edge) = t.zone, edge == .right || edge == .top, !t.ignored else { return [] }
         let along = { (p: Touch) in edge == .right ? p.y : p.x }
-        if !t.sliding, abs(along(touch) - along(t.start)) > slideThreshold { t.sliding = true }
+        if t.sliding {
+            let inBand = edge == .right ? touch.x > 1 - edgeWidth : touch.y > 1 - edgeWidth
+            guard inBand else { t.sliding = false; t.ignored = true; return [.slideEnded(edge)] }
+            return [.slide(edge, delta: (along(touch) - along(t.last)) * (0.5 + 1.5 * sensitivity))]
+        }
+        if !t.armed {
+            let rested = hypot(touch.x - t.start.x, touch.y - t.start.y) <= restTravel
+            if !rested { t.ignored = true } else if time - t.startTime >= armDelay { t.armed = true; t.start = touch }
+            return []
+        }
+        if abs(along(touch) - along(t.start)) > slideThreshold { t.sliding = true }
         guard t.sliding else { return [] }
         return [.slide(edge, delta: (along(touch) - along(t.last)) * (0.5 + 1.5 * sensitivity))]
     }
@@ -91,17 +107,21 @@ public final class GestureEngine {
         if t.sliding { return endSlide() }
         let travel = hypot(t.last.x - t.start.x, t.last.y - t.start.y)
         guard time - t.startTime <= maxTapDuration, travel <= maxTapTravel else { return [] }
+        // Physical clicks also look like taps, so every tap action needs a double tap.
+        let target: TapTarget
         switch t.zone {
-        case .corner(let c):
-            if let last = lastCornerTap, last.corner == c, time - last.time <= doubleTapInterval {
-                lastCornerTap = nil
-                return [.cornerDoubleTap(c)]
-            }
-            lastCornerTap = (c, time)
-        case .edge(.bottom):
-            return [.mediaTap(t.start.x < 1.0 / 3 ? .previous : t.start.x > 2.0 / 3 ? .next : .playPause)]
-        default: break
+        case .corner(let c): target = .corner(c)
+        case .edge(.bottom): target = .media(t.start.x < 1.0 / 3 ? .previous : t.start.x > 2.0 / 3 ? .next : .playPause)
+        default: return []
         }
-        return []
+        guard let last = lastTap, last.target == target, time - last.time <= doubleTapInterval else {
+            lastTap = (target, time)
+            return []
+        }
+        lastTap = nil
+        switch target {
+        case .corner(let c): return [.cornerDoubleTap(c)]
+        case .media(let m): return [.mediaTap(m)]
+        }
     }
 }
